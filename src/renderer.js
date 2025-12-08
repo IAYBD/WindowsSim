@@ -31,3 +31,11 @@ import './index.css';
 console.log(
   '👋 This message is being logged by "renderer.js", included via Vite',
 );
+
+document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('test');
+    btn.addEventListener('click', () => {
+      console.log("Me han tocado")
+      window.electronAPI.openWindow()
+    })
+})

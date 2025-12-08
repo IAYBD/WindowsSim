@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 
@@ -14,6 +14,8 @@ const createWindow = () => {
     height: 600,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
     },
   });
 
@@ -27,6 +29,24 @@ const createWindow = () => {
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };
+
+
+function createAppWindow() {
+  const win = new BrowserWindow({
+    width: 600,
+    height: 400,
+    frame: false,
+    resizable: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,  // obligatorio
+      nodeIntegration: false   // obligatorio
+    }
+  });
+
+  console.log(win)
+  win.loadFile(path.join(__dirname, '../renderer/ventana/index.html')); // tu HTML
+}
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
@@ -54,3 +74,7 @@ app.on('window-all-closed', () => {
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.
+ipcMain.on('open-window', () => {
+  console.log('Mensaje recibido en main');
+  createAppWindow();
+});
