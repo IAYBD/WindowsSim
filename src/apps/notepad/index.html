@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Escritorio simulado - Bloc de notas</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <div class="desktop" id="desktop">
+    <div class="icons">
+      <div class="icon" id="icon-notepad" title="Bloc de notas">
+        <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24'><rect width='24' height='24' rx='4' fill='%23ffffff'/><path d='M6 6h12v2H6zM6 10h12v1H6zM6 13h12v1H6zM6 16h12v1H6z' fill='%230070d1' opacity='0.9'/></svg>" alt="notepad"/>
+        <span>Bloc de notas</span>
+      </div>
+    </div>
+
+    <!-- Notepad window (initially hidden) -->
+    <div class="window hidden" id="notepad-win" style="left:80px;top:60px;z-index:2">
+      <div class="header" id="notepad-header">
+        <div style="display:flex;align-items:center;gap:8px"><img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24'><rect width='24' height='24' rx='4' fill='%23007bd4'/></svg>" alt="icon"/></div>
+        <div class="title">Bloc de notas - sin título</div>
+        <div class="controls">
+          <div class="btn min" data-action="min">—</div>
+          <div class="btn max" data-action="max">□</div>
+          <div class="btn close" data-action="close">✕</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button id="new-btn">Nuevo</button>
+        <button id="open-btn">Abrir</button>
+        <button id="save-btn">Guardar</button>
+        <button id="saveas-btn">Guardar como...</button>
+        <input type="file" id="file-input" style="display:none" accept="text/*"/>
+      </div>
+
+      <div class="content">
+        <textarea class="editor" id="editor" spellcheck="false">// Empieza a escribir...</textarea>
+      </div>
+      <div class="resizer" id="resizer"></div>
+    </div>
+
+    <div class="taskbar" id="taskbar">
+      <div class="start">☰</div>
+      <div id="task-buttons"></div>
+      <div class="tray">12:00</div>
+    </div>
+  </div>
+
+  <script>
+    // Element refs
+    const iconNotepad = document.getElementById('icon-notepad');
+    const win = document.getElementById('notepad-win');
+    const header = document.getElementById('notepad-header');
+    const editor = document.getElementById('editor');
+    const newBtn = document.getElementById('new-btn');
+    const saveBtn = document.getElementById('save-btn');
+    const saveAsBtn = document.getElementById('saveas-btn');
+    const openBtn = document.getElementById('open-btn');
+    const fileInput = document.getElementById('file-input');
+    const taskButtons = document.getElementById('task-buttons');
+
+    let filename = null;
+    let isMax = false;
+    let savedContentKey = 'simul_notepad_content';
+
+    // Open window when icon clicked
+    iconNotepad.addEventListener('dblclick', openWindow);
+    iconNotepad.addEventListener('click', () => { /* also single click opens in many shells */ openWindow(); });
+
+    function openWindow(){
+      win.classList.remove('hidden');
+      bringToFront(win);
+      addTaskButton();
+    }
+
+    // Taskbar button for window
+    function addTaskButton(){
+      if (document.getElementById('taskbtn-notepad')) return;
+      const btn = document.createElement('button');
+      btn.id = 'taskbtn-notepad';
+      btn.textContent = 'Bloc de notas';
+      btn.style.marginLeft = '8px';
+      btn.onclick = () => {
+        if (win.classList.contains('hidden')){ win.classList.remove('hidden'); }
+        bringToFront(win);
+      }
+      taskButtons.appendChild(btn);
+    }
+
+    // Window controls
+    win.querySelectorAll('.btn').forEach(b => b.addEventListener('click', e=>{
+      const action = b.dataset.action;
+      if (action==='close'){ win.classList.add('hidden'); }
+      if (action==='min'){ win.classList.add('hidden'); }
+      if (action==='max'){ toggleMax(); }
+    }));
+
+    function toggleMax(){
+      if (!isMax){
+        win.dataset.prev = JSON.stringify({left:win.style.left, top:win.style.top, width:win.style.width, height:win.style.height});
+        win.style.left = '20px'; win.style.top='20px'; win.style.width = 'calc(100% - 40px)'; win.style.height = 'calc(100% - 80px)';
+        isMax = true;
+      } else {
+        const prev = JSON.parse(win.dataset.prev || '{}');
+        win.style.left = prev.left || '80px'; win.style.top = prev.top || '60px'; win.style.width = prev.width || '680px'; win.style.height = prev.height || '420px';
+        isMax = false;
+      }
+      bringToFront(win);
+    }
+
+    // Dragging
+    header.addEventListener('mousedown', startDrag);
+    let drag = {active:false, offsetX:0, offsetY:0};
+    function startDrag(e){
+      drag.active = true;
+      drag.offsetX = e.clientX - win.getBoundingClientRect().left;
+      drag.offsetY = e.clientY - win.getBoundingClientRect().top;
+      document.addEventListener('mousemove', doDrag);
+      document.addEventListener('mouseup', stopDrag);
+      header.style.cursor = 'grabbing';
+      bringToFront(win);
+    }
+    function doDrag(e){ if (!drag.active) return; win.style.left = (e.clientX - drag.offsetX) + 'px'; win.style.top = (e.clientY - drag.offsetY) + 'px'; }
+    function stopDrag(){ drag.active = false; document.removeEventListener('mousemove', doDrag); document.removeEventListener('mouseup', stopDrag); header.style.cursor = 'grab'; }
+
+    // Resizer
+    const resizer = document.getElementById('resizer');
+    resizer.addEventListener('mousedown', startResize);
+    let resizing=false; let startRect=null;
+    function startResize(e){ resizing=true; startRect = win.getBoundingClientRect(); const startX=e.clientX, startY=e.clientY; document.addEventListener('mousemove', doResize); document.addEventListener('mouseup', stopResize); e.preventDefault(); }
+    function doResize(e){ if(!resizing) return; const dx=e.clientX - startRect.right; const dy=e.clientY - startRect.bottom; win.style.width = (startRect.width + dx) + 'px'; win.style.height = (startRect.height + dy) + 'px'; }
+    function stopResize(){ resizing=false; document.removeEventListener('mousemove', doResize); document.removeEventListener('mouseup', stopResize); }
+
+    // z-order
+    function bringToFront(el){
+      // simple z-index manager
+      const others = document.querySelectorAll('.window');
+      let top = 1;
+      others.forEach(w=>{ const z = parseInt(w.style.zIndex)||1; if (z>top) top=z; });
+      el.style.zIndex = (top + 1);
+    }
+
+    // New/Open/Save
+    newBtn.addEventListener('click', ()=>{ if (confirm('Descartar contenido actual?')){ editor.value=''; filename=null; updateTitle(); } });
+    saveBtn.addEventListener('click', saveFile);
+    saveAsBtn.addEventListener('click', saveFileAs);
+    openBtn.addEventListener('click', ()=> fileInput.click());
+    fileInput.addEventListener('change', e=>{
+      const f = e.target.files[0]; if (!f) return; const reader = new FileReader(); reader.onload = ()=>{ editor.value = reader.result; filename = f.name; updateTitle(); }; reader.readAsText(f);
+    });
+
+    function saveFile(){
+      if (filename) return downloadFile(filename, editor.value);
+      return saveFileAs();
+    }
+    function saveFileAs(){ const name = prompt('Nombre de archivo', filename || 'untitled.txt'); if (!name) return; filename = name; updateTitle(); downloadFile(filename, editor.value); }
+    function downloadFile(name, content){ const blob = new Blob([content], {type:'text/plain'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
+
+    function updateTitle(){ win.querySelector('.title').textContent = 'Bloc de notas' + (filename ? ' - ' + filename : ' - sin título'); }
+
+    // Ctrl+S save
+    window.addEventListener('keydown', (e)=>{
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){
+        e.preventDefault(); saveFile();
+      }
+    });
+
+    // Persist to localStorage (autosave)
+    setInterval(()=>{
+      const data = {content: editor.value, filename};
+      localStorage.setItem(savedContentKey, JSON.stringify(data));
+    }, 2000);
+    // restore if exists
+    const saved = localStorage.getItem(savedContentKey);
+    if (saved){ try{ const d=JSON.parse(saved); if (d.content) editor.value = d.content; if (d.filename) filename = d.filename; updateTitle(); }catch(e){} }
+
+    // Clicking on desktop should unfocus windows
+    document.getElementById('desktop').addEventListener('mousedown', (e)=>{
+      if (e.target.classList.contains('desktop') || e.target.closest('.icons')){
+        // no-op for now
+      }
+    });
+
+    // make sure clicks on window bring to front
+    document.querySelectorAll('.window').forEach(w=>w.addEventListener('mousedown', ()=>bringToFront(w)));
+
+    // friendly: double click header to maximize
+    header.addEventListener('dblclick', toggleMax);
+
+    // initialize time in taskbar
+    function updateClock(){ const now=new Date(); const hh=String(now.getHours()).padStart(2,'0'); const mm=String(now.getMinutes()).padStart(2,'0'); document.querySelector('.tray').textContent = hh + ':' + mm; }
+    setInterval(updateClock,60000); updateClock();
+
+  </script>
+</body>
+</html>
