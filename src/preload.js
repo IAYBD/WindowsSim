@@ -4,6 +4,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("electronAPI", {
-  openWindow: () => ipcRenderer.send("open-window"),
+  // openWindow: () => ipcRenderer.send("open-window"),
+  openApp: (appName) => ipcRenderer.send("open-app", appName)
 });
 

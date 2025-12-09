@@ -48,6 +48,27 @@ function createAppWindow() {
   win.loadFile(path.join(__dirname, '../renderer/ventana/index.html')); // tu HTML
 }
 
+/**
+ * Crea una aplicación dentro del escritorio (una ventana flotante estilo Windows).
+ * @param {string} appName - El nombre de la aplicación (usa 'notepad', 'calculator', etc.)
+ */
+function createAppWindow2(appName) {
+  const win = new BrowserWindow({
+    width: 600,
+    height: 400,
+    frame: false,
+    resizable: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+    }
+  });
+
+  // Cargar la vista correspondiente según el nombre de la app
+  win.loadFile(path.join(__dirname, `../renderer/apps/${appName}/index.html`));
+}
+
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
@@ -77,4 +98,10 @@ app.on('window-all-closed', () => {
 ipcMain.on('open-window', () => {
   console.log('Mensaje recibido en main');
   createAppWindow();
+});
+
+// Abrir una app cuando el escritorio envíe el mensaje
+ipcMain.on('open-app', (event, appName) => {
+  console.log("Abriendo aplicación:", appName);
+  createAppWindow2(appName);
 });
